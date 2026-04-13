@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026 晴光之國：岡山廣島完整行程</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap');
+        body { font-family: 'Noto Sans TC', sans-serif; background-color: #E9E4D9; margin: 0; }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .glass-card { background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(10px); }
+        .safe-area-bottom { padding-bottom: env(safe-area-inset-bottom); }
+    </style>
+</head>
+<body class="max-w-md mx-auto shadow-2xl min-h-screen relative bg-[#E9E4D9]">
+
+    <div id="app">
+        <header class="relative w-full h-[250px] overflow-hidden">
+            <img src="旅遊行程表BN.jpg" alt="旅遊行程表BN" class="w-full h-full object-cover">
+            
+            <nav class="absolute bottom-10 left-0 right-0 px-4 flex justify-around z-20">
+                <button v-for="tab in tabs" :key="tab.id" @click="activeTab = tab.id"
+                    :class="['flex flex-col items-center p-3 rounded-2xl transition-all w-16 glass-card shadow-lg', 
+                             activeTab === tab.id ? 'text-orange-600 scale-110 border-2 border-orange-200' : 'text-stone-500 opacity-80']">
+                    <i :class="['text-xl mb-1', tab.icon]"></i>
+                </button>
+            </nav>
+        </header>
+
+        <main class="bg-[#F8F7F2] -mt-6 rounded-t-[30px] relative z-10 min-h-screen p-5 shadow-2xl pb-32">
+            
+            <div v-if="activeTab === 'itinerary'">
+                <div class="flex overflow-x-auto hide-scrollbar gap-3 mb-6">
+                    <button v-for="day in schedule" :key="day.date" @click="selectedDate = day.date"
+                        :class="['flex-shrink-0 flex flex-col items-center justify-center w-14 h-16 rounded-2xl transition-all',
+                                 selectedDate === day.date ? 'bg-orange-100 text-orange-700 border-2 border-orange-200' : 'bg-white text-stone-400']">
+                        <span class="text-[12px] font-bold">{{ day.weekday }}</span>
+                        <span class="text-lg font-bold">{{ day.dayNum }}</span>
+                    </button>
+                </div>
+
+                <div class="mb-6 bg-white p-4 rounded-2xl shadow-sm flex items-center justify-between border border-orange-50">
+                    <div class="flex items-center gap-3">
+                        <i class="fa-solid fa-sun text-orange-400 text-2xl animate-spin-slow"></i>
+                        <div>
+                            <p class="text-[10px] text-stone-400">當前氣溫 (抓取當地)</p>
+                            <p class="font-bold text-stone-700">18°C / 體感 16°C</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-4">
+                    <div v-for="(item, index) in currentDayItems" :key="index">
+                        <div v-if="item.category === '航班'" class="bg-gradient-to-br from-orange-400 to-orange-600 p-5 rounded-2xl text-white shadow-lg mb-4">
+                            <div class="flex justify-between items-center mb-3 opacity-80 text-xs">
+                                <span>{{ item.title }}</span>
+                                <span>{{ item.time }}</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <div class="text-center">
+                                    <p class="text-3xl font-bold">TPE</p>
+                                    <p class="text-xs">桃園</p>
+                                </div>
+                                <i class="fa-solid fa-plane text-2xl"></i>
+                                <div class="text-center">
+                                    <p class="text-3xl font-bold">OKY</p>
+                                    <p class="text-xs">岡山</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div v-else class="bg-white p-4 rounded-2xl shadow-sm border-l-4 flex relative" :style="{ borderColor: getCategoryColor(item.category) }">
+                            <div class="mr-3 text-stone-200 pt-1">
+                                <i class="fa-solid fa-grip-vertical"></i>
+                            </div>
+                            <div class="flex-1">
+                                <div class="flex justify-between items-start">
+                                    <span class="text-[10px] px-2 py-0.5 rounded-full mb-1" :style="{ backgroundColor: getCategoryColor(item.category) + '20', color: getCategoryColor(item.category) }">
+                                        {{ item.category }}
+                                    </span>
+                                    <button @click="openGoogleMap(item.title)" class="text-blue-500 text-xs flex items-center gap-1">
+                                        <i class="fa-solid fa-location-arrow"></i> 導航
+                                    </button>
+                                </div>
+                                <h3 class="font-bold text-stone-800">{{ item.title }}</h3>
+                                <p v-if="item.time" class="text-xs text-stone-400 mt-1"><i class="fa-regular fa-clock"></i> {{ item.time }}</p>
+                                <div v-if="item.note" class="text-xs text-stone-500 bg-stone-50 p-2 mt-2 rounded-lg whitespace-pre-wrap">
+                                    {{ item.note }}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div v-if="index < currentDayItems.length - 1" class="flex justify-center my-2">
+                            <div class="bg-stone-100 px-3 py-1 rounded-full flex items-center gap-2 text-[10px] text-stone-400 border border-stone-200">
+                                <i :class="getTransportIcon(item.transport)"></i>
+                                <span>約 {{ item.duration || '20-30' }} 分鐘</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <button @click="showAddModal = true" class="fixed bottom-24 right-6 w-14 h-14 bg-orange-500 text-white rounded-full shadow-2xl z-50 flex items-center justify-center text-2xl transition-transform active:scale-90">
+                    <i class="fa-solid fa-plus"></i>
+                </button>
+            </div>
+
+            <div v-if="activeTab === 'info'" class="space-y-6">
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-stone-100">
+                    <h3 class="font-bold mb-4 flex items-center gap-2 text-stone-700"><i class="fa-solid fa-comments-dollar text-orange-400"></i> 即時匯率換算</h3>
+                    <div class="flex items-center gap-4">
+                        <div class="flex-1">
+                            <label class="text-[10px] text-stone-400 block mb-1">日幣 JPY</label>
+                            <input type="number" v-model="jpyValue" class="w-full text-xl font-bold bg-stone-50 p-2 rounded-lg border-none focus:ring-2 focus:ring-orange-200 outline-none">
+                        </div>
+                        <i class="fa-solid fa-arrow-right-long text-stone-300 mt-4"></i>
+                        <div class="flex-1">
+                            <label class="text-[10px] text-stone-400 block mb-1">台幣 TWD</label>
+                            <div class="w-full text-xl font-bold p-2 text-orange-600">≈ {{ (jpyValue * 0.21).toFixed(0) }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-4">
+                    <div class="bg-white p-4 rounded-2xl shadow-sm">
+                        <h4 class="font-bold text-sm mb-2 text-stone-400 border-b pb-1 uppercase">住宿資訊</h4>
+                        <div class="space-y-3">
+                            <div class="text-sm">
+                                <p class="font-bold text-stone-800">Hotel Vista Hiroshima</p>
+                                <p class="text-xs text-stone-500">4/16 ~ 4/18 | +81 82-502-7008</p>
+                            </div>
+                            <div class="text-sm">
+                                <p class="font-bold text-stone-800">Hotel Abest Grande Okayama</p>
+                                <p class="text-xs text-stone-500">4/18 ~ 4/21 | +81 86-226-3311</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div v-if="activeTab === 'packing'" class="space-y-5">
+                <div v-for="(group, gIndex) in packing" :key="gIndex">
+                    <h3 class="font-bold text-stone-700 mb-2 pl-2 text-sm">{{ group.category }}</h3>
+                    <div class="bg-white rounded-2xl shadow-sm overflow-hidden">
+                        <div v-for="(item, iIndex) in group.items" :key="iIndex" class="flex items-center p-3 border-b border-stone-50 last:border-none">
+                            <input type="checkbox" v-model="item.checked" class="w-5 h-5 accent-orange-500 rounded border-stone-200">
+                            <span :class="['ml-3 text-sm', item.checked ? 'text-stone-300 line-through' : 'text-stone-600']">{{ item.name }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div v-if="activeTab === 'expenses'" class="space-y-6">
+                <div class="bg-stone-800 text-white p-6 rounded-3xl shadow-xl relative overflow-hidden">
+                    <div class="relative z-10">
+                        <p class="text-xs opacity-60">總支出總額 (JPY)</p>
+                        <p class="text-4xl font-bold mt-1">¥ {{ totalExpenses.toLocaleString() }}</p>
+                    </div>
+                    <i class="fa-solid fa-wallet absolute -right-4 -bottom-4 text-8xl opacity-10"></i>
+                </div>
+
+                <div class="space-y-4">
+                    <h3 class="text-[10px] text-stone-400 font-bold uppercase tracking-wider pl-2">信用卡刷卡進度 (10萬限額)</h3>
+                    <div v-for="card in cards" :key="card.name" class="bg-white p-4 rounded-2xl shadow-sm">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-sm font-bold text-stone-700">{{ card.name }}</span>
+                            <span class="text-xs font-mono text-orange-500">¥ {{ card.spent.toLocaleString() }} / 100,000</span>
+                        </div>
+                        <div class="w-full bg-stone-100 h-2.5 rounded-full overflow-hidden">
+                            <div class="bg-orange-400 h-full transition-all duration-500" :style="{ width: (card.spent/100000)*100 + '%' }"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+
+        <div v-if="showAddModal" class="fixed inset-0 z-[100] flex items-end justify-center">
+            <div class="absolute inset-0 bg-black/40" @click="showAddModal = false"></div>
+            <div class="relative bg-white w-full rounded-t-[30px] p-6 animate-slide-up shadow-2xl">
+                <div class="w-12 h-1.5 bg-stone-200 rounded-full mx-auto mb-6"></div>
+                <h2 class="text-xl font-bold mb-4 text-center">新增行程項目</h2>
+                <div class="space-y-4 mb-8">
+                    <input type="text" v-model="newItem.title" placeholder="項目名稱" class="w-full p-4 bg-stone-50 rounded-xl border-none">
+                    <div class="flex gap-2 overflow-x-auto pb-2">
+                        <button v-for="c in ['景點','美食','交通','購物','住宿']" @click="newItem.category = c"
+                            :class="['px-4 py-2 rounded-full text-xs shrink-0', newItem.category === c ? 'bg-orange-500 text-white' : 'bg-stone-100 text-stone-500']">{{c}}</button>
+                    </div>
+                    <textarea v-model="newItem.note" placeholder="備註資訊" class="w-full p-4 bg-stone-50 rounded-xl border-none h-24"></textarea>
+                </div>
+                <button @click="addItem" class="w-full py-4 bg-orange-500 text-white font-bold rounded-2xl shadow-lg">確認新增</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref, computed } = Vue;
+
+        createApp({
+            setup() {
+                const activeTab = ref('itinerary');
+                const selectedDate = ref('2026-04-16');
+                const showAddModal = ref(false);
+                const jpyValue = ref(0);
+                
+                const newItem = ref({ title: '', category: '景點', note: '', time: '10:00' });
+
+                const tabs = [
+                    { id: 'itinerary', icon: 'fa-solid fa-map-location-dot' },
+                    { id: 'info', icon: 'fa-solid fa-circle-info' },
+                    { id: 'packing', icon: 'fa-solid fa-suitcase' },
+                    { id: 'expenses', icon: 'fa-solid fa-yen-sign' }
+                ];
+
+                const schedule = [
+                    { date: '2026-04-16', weekday: 'Thu', dayNum: '16' },
+                    { date: '2026-04-17', weekday: 'Fri', dayNum: '17' },
+                    { date: '2026-04-18', weekday: 'Sat', dayNum: '18' },
+                    { date: '2026-04-19', weekday: 'Sun', dayNum: '19' },
+                    { date: '2026-04-20', weekday: 'Mon', dayNum: '20' },
+                    { date: '2026-04-21', weekday: 'Tue', dayNum: '21' }
+                ];
+
+                const allItems = ref({
+                    '2026-04-16': [
+                        { category: '航班', title: 'IT714 桃園 → 岡山', time: '12:50 - 16:30' },
+                        { category: '交通', title: '岡山機場 → 岡山車站', time: '16:45', transport: 'bus', duration: '30-40', note: '路上投保旅平險' },
+                        { category: '住宿', title: 'Hotel Abest Grande Okayama', time: '17:30', transport: 'walk', note: '寄存行李、領取 JR Pass' },
+                        { category: '交通', title: '新幹線：岡山 → 廣島', time: '18:11 - 18:51', transport: 'shinkansen', note: '其他班次：18:06, 18:26, 18:32, 18:47, 19:06, 19:11' },
+                        { category: '美食', title: '廣島市區晚餐', time: '20:00', note: '牛尾湯(~22:00)\nSEITEN-WO-TSUKE 拉麵(~2:00)\n鉄太 廣島燒(~00:30)' }
+                    ],
+                    '2026-04-17': [
+                        { category: '交通', title: '廣島車站 → 宮島口', time: '08:21 - 08:49', transport: 'jr', note: '首選班次。其餘：8:35, 8:53' },
+                        { category: '美食', title: '上野商店 烤星鰻便當', time: '09:00' },
+                        { category: '景點', title: '嚴島神社 (10:00 漲潮)', time: '10:00', transport: 'walk', note: '11:30 宮島纜車 → 獅子岩展望台' },
+                        { category: '美食', title: '表參道商店街', time: '13:00', note: '宮島咖啡、紅葉堂本店、伊都岐咖啡' },
+                        { category: '景點', title: '千疊閣 / 大聖院', time: '14:00', note: '16:00 前往退潮的海上鳥居' },
+                        { category: '交通', title: '回程：宮島口 → 廣島', time: '17:33 - 18:02', transport: 'jr', note: '多班次可選，最晚 18:25' },
+                        { category: '美食', title: 'Wagyu Yakiniku Fouco', time: '19:30', note: '已訂位：X3TK32KDC7 (日幣$6050/人)' }
+                    ],
+                    '2026-04-18': [
+                        { category: '咖啡', title: 'Archive Coffee', time: '10:30', note: '退房後步行前往' },
+                        { category: '景點', title: '和平紀念公園區域', time: '13:00', note: '原爆圓頂屋、紙鶴塔、和平資料館' },
+                        { category: '交通', title: '新幹線：廣島 → 岡山', time: '19:06 - 19:41', transport: 'shinkansen', note: '其餘：19:21, 19:29, 19:43, 20:02' }
+                    ],
+                    '2026-04-19': [
+                        { category: '交通', title: '新幹線：岡山 → 福山 → 尾道', time: '09:54', transport: 'shinkansen' },
+                        { category: '景點', title: '尾道漫步', time: '11:00', note: '千光寺纜車、貓之細道、持光寺' },
+                        { category: '購物', title: 'AEON 永旺夢樂城 岡山', time: '18:00', note: '晚餐：400℃ mori no machi' }
+                    ],
+                    '2026-04-20': [
+                        { category: '景點', title: '岡山後樂園', time: '09:30' },
+                        { category: '景點', title: '吉備津神社', time: '12:30', note: 'JR 吉備線 12:12 班次' },
+                        { category: '景點', title: '倉敷美觀地區', time: '15:00', note: '方案A(總社轉)、方案B(岡山轉)\n田中商店、有鄰庵、阿智神社' },
+                        { category: '美食', title: '明神丸 鰹魚燒', time: '19:45' }
+                    ],
+                    '2026-04-21': [
+                        { category: '美食', title: '岡山燒肉午餐', time: '12:00' },
+                        { category: '航班', title: 'IT215 岡山 → 桃園', time: '15:55 - 17:40' }
+                    ]
+                });
+
+                const packing = ref([
+                    { category: '重要證件', items: [{name:'護照/影本',checked:false},{name:'JR Pass 實體券',checked:false},{name:'日幣現金',checked:false}] },
+                    { category: '電子產品', items: [{name:'行動電源',checked:false},{name:'eSIM/SIM卡',checked:false},{name:'各類充電線',checked:false}] },
+                    { category: '衣物備品', items: [{name:'休閒鞋(好走路)',checked:false},{name:'個人藥品',checked:false},{name:'摺疊傘',checked:false}] }
+                ]);
+
+                const cards = ref([
+                    { name: '永豐JCB現金回饋', spent: 0 },
+                    { name: '富邦J卡', spent: 0 },
+                    { name: '中信LINE PAY極緻', spent: 0 },
+                    { name: '台新 太陽', spent: 0 },
+                    { name: '台中銀行', spent: 0 }
+                ]);
+
+                const currentDayItems = computed(() => allItems.value[selectedDate.value] || []);
+                const totalExpenses = computed(() => cards.value.reduce((s, c) => s + c.spent, 0));
+
+                const getCategoryColor = (cat) => {
+                    const map = {'航班':'#3b82f6','美食':'#f59e0b','景點':'#ef4444','交通':'#10b981','住宿':'#8b5cf6'};
+                    return map[cat] || '#6b7280';
+                };
+
+                const getTransportIcon = (t) => {
+                    const map = {'shinkansen':'fa-solid fa-train-subway','jr':'fa-solid fa-train','bus':'fa-solid fa-bus','walk':'fa-solid fa-person-walking'};
+                    return map[t] || 'fa-solid fa-arrow-down';
+                };
+
+                const openGoogleMap = (title) => {
+                    window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(title)}`, '_blank');
+                };
+
+                const addItem = () => {
+                    if(!newItem.value.title) return;
+                    if(!allItems.value[selectedDate.value]) allItems.value[selectedDate.value] = [];
+                    allItems.value[selectedDate.value].push({...newItem.value});
+                    newItem.value = { title: '', category: '景點', note: '', time: '10:00' };
+                    showAddModal.value = false;
+                };
+
+                return {
+                    activeTab, selectedDate, tabs, schedule, currentDayItems, packing, cards, jpyValue, totalExpenses,
+                    showAddModal, newItem, getCategoryColor, getTransportIcon, openGoogleMap, addItem
+                };
+            }
+        }).mount('#app');
+    </script>
+
+    <style>
+        @keyframes slide-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        .animate-slide-up { animation: slide-up 0.3s ease-out; }
+        .animate-spin-slow { animation: spin 8s linear infinite; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    </style>
+</body>
+</html>
